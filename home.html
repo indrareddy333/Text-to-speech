@@ -1,0 +1,169 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Text to Speech Website</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: linear-gradient(135deg,#e0eaff 0%,#fff9ea 100%);
+      margin: 0; padding: 0; min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .container {
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 8px 24px rgba(0,32,128,0.07);
+      padding: 32px 20px;
+      width: 100%; max-width: 420px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    h2 {
+      margin: 0 0 10px 0;
+      font-weight: 600; color: #3c5773; text-align: center;
+    }
+    textarea {
+      width: 100%; min-height: 90px; border-radius: 12px;
+      border: 1.5px solid #aad6fd; padding: 12px;
+      font-size: 1rem; resize: vertical; outline: none; box-sizing: border-box; background: #f6faff;
+    }
+    select {
+      padding: 8px; border-radius: 10px;
+      border: 1.5px solid #aad6fd; font-size: 1rem;
+      background: #f6faff;
+    }
+    .controls {
+      display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+    }
+    button {
+      background: #3c8dbc;
+      color: #fff; font-weight: 600;
+      padding: 8px 20px;
+      border: none; border-radius: 10px;
+      cursor: pointer; font-size: 1rem;
+      transition: background 0.18s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    button:hover { background: #0077a7; }
+    .slider-row {
+      display: flex; align-items: center; gap: 8px; margin-top: 4px; justify-content: center;
+    }
+    .slider-row label { font-weight: 500; color: #42516f; }
+    input[type=range] { accent-color: #3c8dbc; width: 110px; }
+    .icon { font-size: 20px; vertical-align: middle; }
+    @media (max-width:560px) { .container { padding: 20px 8px; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Text to Speech Converter</h2>
+    <textarea id="textInput" placeholder="Paste your paragraph here"></textarea>
+    <select id="voiceSelect"></select>
+    <div class="controls">
+      <button onclick="speakText()" id="speakBtn"><span class="icon">🔊</span>&nbsp;Speak</button>
+      <button onclick="stopSpeech()" id="stopBtn"><span class="icon">⏹️</span>&nbsp;Stop</button>
+      <button onclick="togglePausePlay()" id="pausePlayBtn"><span id="pausePlayIcon" class="icon">⏸️</span>&nbsp;Pause</button>
+    </div>
+    <div class="slider-row">
+      <label for="speed">Speed:</label>
+      <input type="range" id="speed" min="0.5" max="2" value="1" step="0.1">
+      <span id="speedValue">1</span>x
+    </div>
+  </div>
+
+  <script>
+    let utterance;
+    let voices = [];
+    let paused = false;
+    let speaking = false;
+
+    function updateSpeedValue() {
+      const speed = document.getElementById('speed').value;
+      document.getElementById('speedValue').innerText = speed;
+      if (speaking && utterance) {
+        speechSynthesis.cancel();
+        utterance.rate = parseFloat(speed);
+        speechSynthesis.speak(utterance);
+        if (paused) speechSynthesis.pause();
+      }
+    }
+
+    function populateVoices() {
+      voices = speechSynthesis.getVoices();
+      const filtered = voices.filter(voice => voice.lang.startsWith('en'));
+      let chosen = filtered.length >= 6 ? filtered.slice(0, 6) : voices.slice(0, 6);
+      const voiceSelect = document.getElementById('voiceSelect');
+      voiceSelect.innerHTML = '';
+      chosen.forEach(voice => {
+        let label = `${voice.name} (${voice.lang}${voice.localService ? ', Local' : ''})`;
+        voiceSelect.options.add(new Option(label, voice.name));
+      });
+    }
+
+    speechSynthesis.onvoiceschanged = populateVoices;
+
+    function getSelectedVoice() {
+      const selectedName = document.getElementById('voiceSelect').value;
+      return voices.find(v => v.name === selectedName) || voices[0];
+    }
+
+    function speakText() {
+      const text = document.getElementById('textInput').value;
+      if (!text.trim()) { alert('Please enter some text!'); return; }
+      speechSynthesis.cancel(); // Cancel previous speech
+      utterance = new SpeechSynthesisUtterance(text);
+      utterance.voice = getSelectedVoice();
+      utterance.rate = parseFloat(document.getElementById('speed').value);
+      utterance.lang = utterance.voice.lang;
+      utterance.onend = () => {
+        speaking = false;
+        paused = false;
+        document.getElementById('pausePlayIcon').textContent = '⏸️';
+        document.getElementById('pausePlayBtn').innerHTML = `<span id="pausePlayIcon" class="icon">⏸️</span>&nbsp;Pause`;
+      };
+      utterance.onerror = e => { alert('Speech error: ' + e.error); };
+      speechSynthesis.speak(utterance);
+      speaking = true;
+      paused = false;
+      document.getElementById('pausePlayIcon').textContent = '⏸️';
+      document.getElementById('pausePlayBtn').innerHTML = `<span id="pausePlayIcon" class="icon">⏸️</span>&nbsp;Pause`;
+    }
+
+    function stopSpeech() {
+      speechSynthesis.cancel();
+      speaking = false;
+      paused = false;
+      document.getElementById('pausePlayIcon').textContent = '⏸️';
+      document.getElementById('pausePlayBtn').innerHTML = `<span id="pausePlayIcon" class="icon">⏸️</span>&nbsp;Pause`;
+    }
+
+    function togglePausePlay() {
+      if (!speaking) return;
+      if (speechSynthesis.paused) {
+        speechSynthesis.resume();
+        paused = false;
+        document.getElementById('pausePlayIcon').textContent = '⏸️';
+        document.getElementById('pausePlayBtn').innerHTML = `<span id="pausePlayIcon" class="icon">⏸️</span>&nbsp;Pause`;
+      } else if (speechSynthesis.speaking) {
+        speechSynthesis.pause();
+        paused = true;
+        document.getElementById('pausePlayIcon').textContent = '▶️';
+        document.getElementById('pausePlayBtn').innerHTML = `<span id="pausePlayIcon" class="icon">▶️</span>&nbsp;Play`;
+      }
+    }
+
+    document.getElementById('voiceSelect').onchange = function() {
+      stopSpeech();
+      const text = document.getElementById('textInput').value;
+      if (text.trim()) speakText();
+    };
+    document.getElementById('speed').oninput = updateSpeedValue;
+
+    window.onload = function() {
+      setTimeout(populateVoices, 100);
+      updateSpeedValue();
+    };
+  </script>
+</body>
+</html>
